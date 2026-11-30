@@ -318,6 +318,8 @@ body {
     border: 1px solid var(--neutral-3);
     box-shadow: var(--shadow-sm);
     transition: var(--transition);
+    color: inherit;
+    text-decoration: none;
 }
 
 .features-grid .feature-card:nth-child(even) {
