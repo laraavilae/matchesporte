@@ -84,7 +84,7 @@ export default function Auth() {
       {registering ? "Preencha seus dados para aparecer no diretório de atletas." : "Acesse sua conta para se conectar com atletas e equipes."}
     </PageHeader>
     <div className="connection-container"><div className="connection-card-form">
-      {!isSupabaseConfigured && <Feedback message="Configure as variáveis do Supabase no arquivo .env para habilitar o acesso." type="error" />}
+      {!isSupabaseConfigured && <Feedback message="Supabase ainda não configurado neste deploy. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente do projeto." type="error" />}
       <Feedback {...feedback} />
       {registering ? <form onSubmit={submitRegistration}>
         <FormField id="cad-nome" label="Nome Completo"><input id="cad-nome" name="nome" type="text" placeholder="Ex: João da Silva" required maxLength={100} className="search-input" /></FormField>

@@ -38,4 +38,8 @@ Para gerar os arquivos de produção, execute `npm run build`. O conteúdo ficar
 3. Configure em **Authentication → URL Configuration** a URL local `http://localhost:5173` e permita o redirect de recuperação `http://localhost:5173/recuperar-senha?recovery=1`.
 4. Execute `npm install` e `npm run dev`.
 
+### Deploy no Vercel
+
+Em **Project Settings → Environment Variables**, cadastre `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para os ambientes Production e Preview e faça um novo deploy. O arquivo `vercel.json` habilita o fallback de rotas do React Router. Não envie o arquivo `.env` ao repositório.
+
 Autenticação, perfis, solicitações, mensagens e chamados usam o Supabase; os diretórios consultam perfis, equipes e oportunidades cadastrados no banco. O cadastro de equipes/oportunidades ainda deve ser feito diretamente no Supabase, pois o aplicativo não possui essa tela. O token de autenticação fica somente na sessão do navegador; não há armazenamento local de dados da aplicação. O CPF é normalizado para 11 dígitos e fica na tabela privada `private_profiles`. Nunca coloque a chave `service_role` no front-end.

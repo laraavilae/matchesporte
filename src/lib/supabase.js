@@ -15,7 +15,7 @@ const client = isSupabaseConfigured
 
 export function getSupabaseClient() {
   if (!client) {
-    throw new Error("Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.");
+    throw new Error("Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente do deploy.");
   }
   return client;
 }
