@@ -1,49 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 import { Feedback, FormField, PageHeader } from "../components/Layout.jsx";
-
-const storageKey = "matchEsporte_usuarios";
-
-function readUsers() {
-  const users = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  if (!Array.isArray(users)) throw new Error("Os dados dos usuários estão inválidos.");
-  return users;
-}
-
-function createProfilePhoto(file, onSuccess, onError) {
-  if (!file.type.startsWith("image/")) {
-    onError("Selecione um arquivo de imagem.");
-    return;
-  }
-  if (file.size > 8 * 1024 * 1024) {
-    onError("A imagem deve ter no máximo 8 MB.");
-    return;
-  }
-
-  const imageUrl = URL.createObjectURL(file);
-  const image = new Image();
-  image.onload = () => {
-    try {
-      const scale = Math.min(1, 512 / Math.max(image.width, image.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Não foi possível processar a imagem.");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      onSuccess(canvas.toDataURL("image/jpeg", 0.82));
-    } catch (error) {
-      onError(error instanceof Error ? error.message : "Não foi possível processar a imagem.");
-    } finally {
-      URL.revokeObjectURL(imageUrl);
-    }
-  };
-  image.onerror = () => {
-    URL.revokeObjectURL(imageUrl);
-    onError("Não foi possível abrir esta imagem.");
-  };
-  image.src = imageUrl;
-}
+import { getAvatarUrl, getSupabaseClient } from "../lib/supabase.js";
 
 function DefaultAvatar() {
   return <div className="profile-photo-placeholder" role="img" aria-label="Avatar esportivo padrão">
@@ -55,106 +13,223 @@ function DefaultAvatar() {
 }
 
 export default function Profile() {
-  const email = sessionStorage.getItem("matchEsporte_usuarioEmail");
+  const { user } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ message: "", type: "success" });
 
   useEffect(() => {
-    if (!email) return;
-    try {
-      const user = readUsers().find((item) => item.email === email);
-      if (!user) throw new Error("Não encontramos os dados desta conta. Entre novamente.");
-      setProfile({
-        ...user,
-        bio: user.bio || "",
-        modalidade: user.modalidade || "",
-        fotoPerfil: user.fotoPerfil || "",
-      });
-    } catch (error) {
-      setFeedback({ message: error instanceof Error ? error.message : "Não foi possível carregar o perfil.", type: "error" });
-    }
-  }, [email]);
+    let active = true;
 
-  if (!email) return <Navigate to="/login" replace />;
+    async function loadProfile() {
+      setLoading(true);
+      try {
+        const supabase = getSupabaseClient();
+        const [publicResult, privateResult] = await Promise.all([
+          supabase.from("profiles")
+            .select("display_name, sport, bio, city, position, avatar_path")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          supabase.from("private_profiles")
+            .select("phone")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+        if (publicResult.error) throw publicResult.error;
+        if (privateResult.error) throw privateResult.error;
+        if (!publicResult.data) throw new Error("Perfil não encontrado. Tente sair e entrar novamente.");
+        if (!active) return;
+        setProfile({
+          ...publicResult.data,
+          phone: privateResult.data?.phone || "",
+          email: user.email || "",
+          sport: publicResult.data.sport || "",
+          bio: publicResult.data.bio || "",
+          city: publicResult.data.city || "",
+          position: publicResult.data.position || "",
+        });
+        setFeedback({ message: "", type: "success" });
+      } catch (error) {
+        if (active) {
+          setFeedback({
+            message: error instanceof Error ? error.message : "Não foi possível carregar o perfil.",
+            type: "error",
+          });
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadProfile();
+    return () => { active = false; };
+  }, [user]);
 
   function updateProfile(event) {
     const { name, value } = event.target;
     setProfile((current) => ({ ...current, [name]: value }));
   }
 
-  function saveProfile(event) {
+  async function saveProfile(event) {
     event.preventDefault();
+    setSaving(true);
+    setFeedback({ message: "", type: "success" });
     try {
-      const users = readUsers();
-      const index = users.findIndex((user) => user.email === email);
-      if (index < 0) throw new Error("Não encontramos os dados desta conta. Entre novamente.");
-      users[index] = {
-        ...users[index],
-        nome: profile.nome.trim(),
-        telefone: profile.telefone.trim(),
+      const supabase = getSupabaseClient();
+      const { error: publicError } = await supabase.from("profiles").upsert({
+        user_id: user.id,
+        display_name: profile.display_name.trim(),
+        sport: profile.sport || null,
         bio: profile.bio.trim(),
-        modalidade: profile.modalidade,
-        fotoPerfil: profile.fotoPerfil,
-      };
-      localStorage.setItem(storageKey, JSON.stringify(users));
-      setProfile(users[index]);
+        city: profile.city.trim() || null,
+        position: profile.position.trim() || null,
+      }, { onConflict: "user_id" });
+      if (publicError) throw publicError;
+
+      const { error: privateError } = await supabase.from("private_profiles").upsert({
+        user_id: user.id,
+        phone: profile.phone.trim() || null,
+      }, { onConflict: "user_id" });
+      if (privateError) throw privateError;
+
       setFeedback({ message: "Perfil atualizado com sucesso!", type: "success" });
     } catch (error) {
-      setFeedback({ message: error instanceof Error ? error.message : "Não foi possível salvar o perfil.", type: "error" });
+      setFeedback({
+        message: error instanceof Error ? error.message : "Não foi possível salvar o perfil.",
+        type: "error",
+      });
+    } finally {
+      setSaving(false);
     }
   }
 
-  function handlePhotoChange(event) {
+  async function handlePhotoChange(event) {
     const file = event.target.files?.[0];
-    if (!file) return;
-    createProfilePhoto(file, (fotoPerfil) => {
-      setProfile((current) => ({ ...current, fotoPerfil }));
-      setFeedback({ message: "", type: "success" });
-    }, (message) => setFeedback({ message, type: "error" }));
     event.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setFeedback({ message: "Use uma imagem JPEG, PNG ou WebP.", type: "error" });
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setFeedback({ message: "A imagem deve ter no máximo 8 MB.", type: "error" });
+      return;
+    }
+
+    setSaving(true);
+    setFeedback({ message: "", type: "success" });
+    try {
+      const supabase = getSupabaseClient();
+      const extension = file.type.split("/")[1];
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, {
+        cacheControl: "3600",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+
+      const { error: profileError } = await supabase.from("profiles")
+        .update({ avatar_path: path })
+        .eq("user_id", user.id);
+      if (profileError) {
+        const { error: cleanupError } = await supabase.storage.from("avatars").remove([path]);
+        if (cleanupError) {
+          throw new Error(`${profileError.message} A foto enviada também não pôde ser removida: ${cleanupError.message}`);
+        }
+        throw profileError;
+      }
+      setProfile((current) => ({ ...current, avatar_path: path }));
+      setFeedback({ message: "Foto de perfil atualizada.", type: "success" });
+    } catch (error) {
+      setFeedback({
+        message: error instanceof Error ? error.message : "Não foi possível enviar a foto.",
+        type: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
+
+  async function removePhoto() {
+    if (!profile.avatar_path) return;
+    setSaving(true);
+    setFeedback({ message: "", type: "success" });
+    try {
+      const supabase = getSupabaseClient();
+      const { error: profileError } = await supabase.from("profiles")
+        .update({ avatar_path: null })
+        .eq("user_id", user.id);
+      if (profileError) throw profileError;
+
+      const { error: storageError } = await supabase.storage.from("avatars").remove([profile.avatar_path]);
+      setProfile((current) => ({ ...current, avatar_path: null }));
+      if (storageError) throw storageError;
+      setFeedback({ message: "Foto removida.", type: "success" });
+    } catch (error) {
+      setFeedback({
+        message: error instanceof Error ? error.message : "Não foi possível remover a foto.",
+        type: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const avatarUrl = getAvatarUrl(profile?.avatar_path);
 
   return <section className="main-content-page profile-page">
     <PageHeader badge="Minha Conta" title="Perfil" />
-    {!profile ? <Feedback {...feedback} /> : <div className="profile-layout">
-      <aside className="profile-summary">
-        {profile.fotoPerfil
-          ? <img className="profile-photo" src={profile.fotoPerfil} alt={`Foto de perfil de ${profile.nome || "atleta"}`} />
-          : <DefaultAvatar />}
-        <h2>{profile.nome || "Seu nome"}</h2>
-        <p className="profile-summary-sport">{profile.modalidade || "Modalidade não informada"}</p>
-        <p className="profile-summary-bio">{profile.bio || "Adicione uma biografia para contar um pouco sobre você."}</p>
-        <label className="profile-photo-control">
-          Trocar foto de perfil
-          <input type="file" accept="image/*" onChange={handlePhotoChange} aria-label="Escolher foto de perfil" />
-        </label>
-        {profile.fotoPerfil && <button className="profile-remove-photo" type="button" onClick={() => setProfile((current) => ({ ...current, fotoPerfil: "" }))}>Remover foto</button>}
-      </aside>
-      <form className="profile-form" onSubmit={saveProfile}>
-        <h2>Informações pessoais</h2>
-        <Feedback {...feedback} />
-        <FormField id="profile-name" label="Nome">
-          <input id="profile-name" name="nome" type="text" value={profile.nome || ""} onChange={updateProfile} required maxLength={100} className="search-input" />
-        </FormField>
-        <FormField id="profile-email" label="Gmail / E-mail">
-          <input id="profile-email" type="email" value={profile.email || ""} readOnly className="search-input" />
-        </FormField>
-        <FormField id="profile-phone" label="Telefone">
-          <input id="profile-phone" name="telefone" type="tel" value={profile.telefone || ""} onChange={updateProfile} className="search-input" />
-        </FormField>
-        <FormField id="profile-sport" label="Modalidade">
-          <select id="profile-sport" name="modalidade" value={profile.modalidade} onChange={updateProfile} className="filter-select">
-            <option value="">Selecione sua modalidade</option>
-            <option>Futebol</option><option>Futsal</option><option>Basquete</option>
-            <option>Vôlei</option><option>Handebol</option><option>Atletismo</option>
-            <option>Natação</option><option>Outra</option>
-          </select>
-        </FormField>
-        <FormField id="profile-bio" label="Biografia">
-          <textarea id="profile-bio" name="bio" value={profile.bio} onChange={updateProfile} rows="5" maxLength={500} placeholder="Conte um pouco sobre sua trajetória e objetivos no esporte." className="search-input profile-bio-input" />
-        </FormField>
-        <button type="submit" className="btn-primary btn-full">Salvar perfil</button>
-      </form>
-    </div>}
+    {loading
+      ? <p>Carregando perfil...</p>
+      : !profile
+        ? <Feedback {...feedback} />
+        : <div className="profile-layout">
+          <aside className="profile-summary">
+            {avatarUrl
+              ? <img className="profile-photo" src={avatarUrl} alt={`Foto de perfil de ${profile.display_name}`} />
+              : <DefaultAvatar />}
+            <h2>{profile.display_name || "Seu nome"}</h2>
+            <p className="profile-summary-sport">{profile.sport || "Modalidade não informada"}</p>
+            <p className="profile-summary-bio">{profile.bio || "Adicione uma biografia para contar um pouco sobre você."}</p>
+            <label className="profile-photo-control">
+              Trocar foto de perfil
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} disabled={saving} aria-label="Escolher foto de perfil" />
+            </label>
+            {profile.avatar_path && <button className="profile-remove-photo" type="button" onClick={removePhoto} disabled={saving}>Remover foto</button>}
+          </aside>
+          <form className="profile-form" onSubmit={saveProfile}>
+            <h2>Informações pessoais</h2>
+            <Feedback {...feedback} />
+            <FormField id="profile-name" label="Nome">
+              <input id="profile-name" name="display_name" type="text" value={profile.display_name || ""} onChange={updateProfile} required maxLength={100} className="search-input" />
+            </FormField>
+            <FormField id="profile-email" label="E-mail">
+              <input id="profile-email" type="email" value={profile.email} readOnly className="search-input" />
+            </FormField>
+            <FormField id="profile-phone" label="Telefone">
+              <input id="profile-phone" name="phone" type="tel" value={profile.phone} onChange={updateProfile} className="search-input" />
+            </FormField>
+            <FormField id="profile-sport" label="Modalidade">
+              <select id="profile-sport" name="sport" value={profile.sport} onChange={updateProfile} className="filter-select">
+                <option value="">Selecione sua modalidade</option>
+                <option>Futebol</option><option>Futsal</option><option>Basquete</option>
+                <option>Vôlei</option><option>Handebol</option><option>Atletismo</option>
+                <option>Natação</option><option>Outra</option>
+              </select>
+            </FormField>
+            <FormField id="profile-position" label="Posição">
+              <input id="profile-position" name="position" type="text" value={profile.position} onChange={updateProfile} maxLength={100} className="search-input" />
+            </FormField>
+            <FormField id="profile-city" label="Cidade">
+              <input id="profile-city" name="city" type="text" value={profile.city} onChange={updateProfile} maxLength={150} className="search-input" />
+            </FormField>
+            <FormField id="profile-bio" label="Biografia">
+              <textarea id="profile-bio" name="bio" value={profile.bio} onChange={updateProfile} rows="5" maxLength={500} placeholder="Conte um pouco sobre sua trajetória e objetivos no esporte." className="search-input profile-bio-input" />
+            </FormField>
+            <button type="submit" className="btn-primary btn-full" disabled={saving}>{saving ? "Salvando..." : "Salvar perfil"}</button>
+          </form>
+        </div>}
   </section>;
 }

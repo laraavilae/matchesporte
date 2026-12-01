@@ -25,10 +25,17 @@ Para gerar os arquivos de produção, execute `npm run build`. O conteúdo ficar
 - Login, cadastro e recuperação de senha
 - Contato, suporte e informações do projeto
 
-O projeto é uma demonstração de front-end: os cadastros e conexões são mantidos no armazenamento local do navegador e não são enviados a um servidor.
-
 ## Banco de dados Supabase
 
-O schema inicial para PostgreSQL/Supabase está em [`supabase/schema.sql`](./supabase/schema.sql). Execute o arquivo no SQL Editor do seu projeto Supabase. Ele cria perfis, dados privados, equipes, oportunidades, solicitações de conexão, mensagens de contato e chamados, com políticas básicas de RLS.
+1. Execute [`supabase/schema.sql`](./supabase/schema.sql) no SQL Editor do projeto Supabase. O script cria as tabelas, policies de RLS, o bucket público `avatars` e o perfil associado a cada novo usuário do Supabase Auth.
+2. Copie `.env.example` para `.env` e preencha as credenciais do projeto:
 
-O script pressupõe autenticação pelo Supabase Auth e cria automaticamente um perfil público quando uma conta é criada. A aplicação neste repositório ainda usa `localStorage` e `sessionStorage`; será necessário integrá-la ao Supabase Auth e às tabelas antes de esses dados serem persistidos no banco. Não armazene senhas em tabelas próprias nem exponha a chave `service_role` no navegador. CPF, quando realmente necessário, deve ser normalizado para 11 dígitos e fica restrito à tabela `private_profiles`.
+   ```env
+   VITE_SUPABASE_URL=https://SEU_PROJETO.supabase.co
+   VITE_SUPABASE_ANON_KEY=SUA_CHAVE_PUBLICAVEL
+   ```
+
+3. Configure em **Authentication → URL Configuration** a URL local `http://localhost:5173` e permita o redirect de recuperação `http://localhost:5173/recuperar-senha?recovery=1`.
+4. Execute `npm install` e `npm run dev`.
+
+Autenticação, perfis, solicitações, mensagens e chamados usam o Supabase; os diretórios consultam perfis, equipes e oportunidades cadastrados no banco. O cadastro de equipes/oportunidades ainda deve ser feito diretamente no Supabase, pois o aplicativo não possui essa tela. O token de autenticação fica somente na sessão do navegador; não há armazenamento local de dados da aplicação. O CPF é normalizado para 11 dígitos e fica na tabela privada `private_profiles`. Nunca coloque a chave `service_role` no front-end.

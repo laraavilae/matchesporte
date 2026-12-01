@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { getSupabaseClient } from "../lib/supabase.js";
 
 const links = [
   ["/inicio", "Início"],
@@ -13,7 +15,22 @@ const links = [
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const closeMenu = () => setMenuOpen(false);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  async function signOut() {
+    setLogoutError("");
+    try {
+      const { error } = await getSupabaseClient().auth.signOut();
+      if (error) throw error;
+      closeMenu();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "Não foi possível encerrar a sessão.");
+    }
+  }
 
   return (
     <header className="navbar">
@@ -31,9 +48,12 @@ export function Header() {
       <nav id="nav-menu" className={menuOpen ? "active" : ""}>
         <ul>
           {links.map(([to, label]) => <li key={to}><NavLink to={to} onClick={closeMenu} className={({ isActive }) => isActive ? "active" : ""}>{label}</NavLink></li>)}
-          <li><NavLink to="/login" onClick={closeMenu} className={({ isActive }) => `btn-nav${isActive ? " active" : ""}`}>Entrar</NavLink></li>
+          <li>{user
+            ? <button type="button" className="btn-nav" onClick={signOut}>Sair</button>
+            : <NavLink to="/login" onClick={closeMenu} className={({ isActive }) => `btn-nav${isActive ? " active" : ""}`}>Entrar</NavLink>}</li>
         </ul>
       </nav>
+      {logoutError && <p className="feedback feedback-error" role="alert">{logoutError}</p>}
     </header>
   );
 }

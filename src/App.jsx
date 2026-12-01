@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Footer, Header } from "./components/Layout.jsx";
+import { useAuth } from "./auth/AuthContext.jsx";
 import About from "./pages/About.jsx";
 import Auth from "./pages/Auth.jsx";
 import Contact from "./pages/Contact.jsx";
@@ -14,8 +15,17 @@ import Teams from "./pages/Teams.jsx";
 
 function ProtectedPage({ children }) {
   const location = useLocation();
+  const { user, loading, authError } = useAuth();
 
-  if (!sessionStorage.getItem("matchEsporte_usuarioLogado")) {
+  if (loading) {
+    return <PageLayout><main className="main-content-page"><p>Verificando sua sessão...</p></main></PageLayout>;
+  }
+
+  if (authError) {
+    return <PageLayout><main className="main-content-page"><p className="feedback feedback-error">{authError}</p></main></PageLayout>;
+  }
+
+  if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 

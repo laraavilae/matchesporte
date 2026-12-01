@@ -156,6 +156,16 @@ begin
     )
   )
   on conflict (user_id) do nothing;
+
+  insert into public.private_profiles (user_id, phone, address, birth_date, cpf)
+  values (
+    new.id,
+    nullif(new.raw_user_meta_data ->> 'phone', ''),
+    nullif(new.raw_user_meta_data ->> 'address', ''),
+    nullif(new.raw_user_meta_data ->> 'birth_date', '')::date,
+    nullif(new.raw_user_meta_data ->> 'cpf', '')
+  )
+  on conflict (user_id) do nothing;
   return new;
 end;
 $$;
@@ -338,3 +348,45 @@ grant insert (user_id, name, email, subject, message)
   on public.contact_messages to anon, authenticated;
 grant insert (user_id, name, email, description)
   on public.support_tickets to anon, authenticated;
+
+-- Fotos de perfil públicas; cada usuário só pode alterar arquivos dentro
+-- da própria pasta, cujo primeiro segmento é o UUID da conta.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 8388608, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Avatar images are publicly readable" on storage.objects;
+create policy "Avatar images are publicly readable"
+on storage.objects for select to anon, authenticated
+using (bucket_id = 'avatars');
+
+drop policy if exists "Users upload their own avatars" on storage.objects;
+create policy "Users upload their own avatars"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Users update their own avatars" on storage.objects;
+create policy "Users update their own avatars"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+)
+with check (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Users delete their own avatars" on storage.objects;
+create policy "Users delete their own avatars"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);

@@ -151,6 +151,9 @@ body {
 }
 
 .btn-nav {
+    border: 0;
+    cursor: pointer;
+    font: inherit;
     background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
     color: var(--neutral-2) !important;
     padding: 10px 22px;

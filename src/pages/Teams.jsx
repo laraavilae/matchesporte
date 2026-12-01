@@ -1,26 +1,68 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PageHeader } from "../components/Layout.jsx";
-
-const teams = [
-  { sport: "Futebol Profissional", status: "Buscando Atletas", icon: "🛡️", name: "Desportiva Ferroviária", subtitle: "Categoria de Base (Sub-20)", vacancies: "Atacantes e Volantes", city: "Cariacica, ES" },
-  { sport: "Basquete", status: "Peneira Aberta", icon: "🏀", name: "Capixaba Basketball Academy", subtitle: "Centro de Alta Performance", vacancies: "Armadores e Pivôs", city: "Vitória, ES" },
-  { sport: "Futsal", status: "Buscando Atletas", icon: "⚡", name: "Praia Clube Esportes", subtitle: "Equipe Principal & Sub-23", vacancies: "Alas e Goleiros", city: "Vila Velha, ES" },
-];
+import { Feedback, PageHeader } from "../components/Layout.jsx";
+import { getSupabaseClient } from "../lib/supabase.js";
 
 export default function Teams() {
+  const [teams, setTeams] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadTeams() {
+      setLoading(true);
+      setError("");
+      try {
+        const { data, error: queryError } = await getSupabaseClient()
+          .from("teams")
+          .select("id, owner_user_id, name, description, sport, city, opportunities(id, title, position, sport)")
+          .eq("is_active", true)
+          .order("created_at", { ascending: false });
+        if (queryError) throw queryError;
+        if (active) setTeams(data || []);
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar as equipes.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadTeams();
+    return () => { active = false; };
+  }, []);
+
   return <main className="main-content-page">
     <PageHeader badge="Clubes & Olheiros" title="Encontre Oportunidades em Equipes">
-      Conecte-se com olheiros profissionais, centros de treinamento e clubes de expressão em busca de novos talentos.
+      Conheça equipes cadastradas e encontre oportunidades abertas no Supabase.
     </PageHeader>
-    <div className="directory-grid">
-      {teams.map((team) => <article className="directory-card" key={team.name}>
-        <div className="card-top-info"><span className="status-badge hiring-status">{team.status}</span><span className="sport-tag">{team.sport}</span></div>
-        <div className="profile-avatar-placeholder team-badge-bg">{team.icon}</div>
-        <h3>{team.name}</h3><p className="profile-subtitle">{team.subtitle}</p>
-        <div className="profile-stats"><div><span>Vagas Abertas:</span> {team.vacancies}</div><div><span>Local:</span> {team.city}</div></div>
-        <Link to="/conexoes" className="btn-primary btn-full">Enviar Currículo / Proposta</Link>
-      </article>)}
-    </div>
+    {error && <Feedback message={error} type="error" />}
+    {loading
+      ? <p>Carregando equipes...</p>
+      : teams.length
+        ? <div className="directory-grid">
+          {teams.map((team) => {
+            const vacancies = (team.opportunities || [])
+              .map((opportunity) => opportunity.position || opportunity.title)
+              .filter(Boolean)
+              .join(", ");
+            return <article className="directory-card" key={team.id}>
+              <div className="card-top-info">
+                <span className="status-badge hiring-status">{vacancies ? "Buscando Atletas" : "Equipe cadastrada"}</span>
+                <span className="sport-tag">{team.sport || "Multiesporte"}</span>
+              </div>
+              <div className="profile-avatar-placeholder team-badge-bg">🏟️</div>
+              <h3>{team.name}</h3>
+              <p className="profile-subtitle">{team.description || "Equipe esportiva"}</p>
+              <div className="profile-stats">
+                <div><span>Vagas abertas:</span> {vacancies || "Consulte a equipe"}</div>
+                <div><span>Local:</span> {team.city || "Não informado"}</div>
+              </div>
+              <Link to="/conexoes" state={{ recipientId: team.owner_user_id }} className="btn-primary btn-full">Enviar Currículo / Proposta</Link>
+            </article>;
+          })}
+        </div>
+        : <p className="empty-state">Nenhuma equipe ativa cadastrada no Supabase.</p>}
   </main>;
 }
