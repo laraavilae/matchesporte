@@ -26,3 +26,9 @@ Para gerar os arquivos de produção, execute `npm run build`. O conteúdo ficar
 - Contato, suporte e informações do projeto
 
 O projeto é uma demonstração de front-end: os cadastros e conexões são mantidos no armazenamento local do navegador e não são enviados a um servidor.
+
+## Banco de dados Supabase
+
+O schema inicial para PostgreSQL/Supabase está em [`supabase/schema.sql`](./supabase/schema.sql). Execute o arquivo no SQL Editor do seu projeto Supabase. Ele cria perfis, dados privados, equipes, oportunidades, solicitações de conexão, mensagens de contato e chamados, com políticas básicas de RLS.
+
+O script pressupõe autenticação pelo Supabase Auth e cria automaticamente um perfil público quando uma conta é criada. A aplicação neste repositório ainda usa `localStorage` e `sessionStorage`; será necessário integrá-la ao Supabase Auth e às tabelas antes de esses dados serem persistidos no banco. Não armazene senhas em tabelas próprias nem exponha a chave `service_role` no navegador. CPF, quando realmente necessário, deve ser normalizado para 11 dígitos e fica restrito à tabela `private_profiles`.
