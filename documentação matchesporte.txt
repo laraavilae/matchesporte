@@ -1,0 +1,101 @@
+﻿1_início
+  
+
+
+
+O que faz: Apresenta o MatchEsporte e direciona o usuário para os principais recursos.
+O que oferece:
+* Apresentação da proposta da plataforma.
+* Botão para explorar os recursos.
+* Acesso à área de atletas.
+* Acesso à área de equipes.
+* Acesso às conexões diretas.
+* Botão para entrar em contato.
+Benefício para o usuário: Facilita a navegação e mostra as principais possibilidades que o site oferece.
+
+
+2_jogadores  
+
+
+O que faz: Apresenta os atletas cadastrados e disponíveis para serem encontrados por equipes e outros usuários.
+O que oferece:
+* Lista de atletas cadastrados.
+* Fotos e nomes dos jogadores.
+* Informações sobre modalidade esportiva.
+* Posição em que atuam.
+* Cidade onde moram.
+* Pequena biografia.
+* Pesquisa por nome, esporte ou posição.
+* Filtro por modalidade esportiva.
+* Botão para solicitar conexão.
+Benefício para o usuário: Ajuda atletas a divulgarem seus perfis e facilita a descoberta de novos talentos.
+
+
+3_equipes  
+
+
+O que faz: Apresenta equipes esportivas cadastradas na plataforma.
+O que oferece:
+* Lista de equipes disponíveis.
+* Nome e descrição dos clubes.
+* Modalidades esportivas.
+* Localização das equipes.
+* Informações sobre oportunidades e vagas.
+* Botão para enviar currículo ou proposta.
+Benefício para o usuário: Permite que atletas conheçam equipes e encontrem possíveis oportunidades esportivas.]
+4_conexões  
+
+
+O que faz: Permite que atletas e equipes entrem em contato diretamente pela plataforma.
+O que oferece:
+* Seleção de atletas ou equipes.
+* Escolha da modalidade esportiva.
+* Campo para escrever mensagens.
+* Envio de solicitações de conexão.
+* Confirmação de envio da mensagem.
+Benefício para o usuário: Facilita o contato entre pessoas interessadas em oportunidades, parcerias e atividades esportivas.
+
+
+5_perfil  
+
+
+O que faz: Permite que o usuário visualize e atualize suas informações pessoais e esportivas.
+O que oferece:
+* Alteração do nome.
+* Visualização do e-mail.
+* Atualização do telefone.
+* Escolha da modalidade esportiva.
+* Informação sobre posição.
+* Atualização da cidade.
+* Campo de biografia.
+* Alteração e remoção da foto de perfil.
+Benefício para o usuário: Permite manter suas informações atualizadas e apresentar melhor sua trajetória esportiva.
+
+
+6_suporte  
+
+
+O que faz: Oferece orientações sobre como utilizar as funcionalidades da plataforma e permite solicitar ajuda.
+O que oferece:
+* Perguntas frequentes (FAQ).
+* Instruções de navegação.
+* Orientações sobre a busca de atletas.
+* Explicações sobre envio de propostas.
+* Orientações sobre conexões.
+* Formulário para abrir chamados técnicos.
+Benefício para o usuário: Ajuda a resolver dúvidas e facilita a comunicação com a equipe responsável pelo sistema.
+
+
+7_sobre nós  
+
+
+O que faz: Permite que usuários e visitantes enviem mensagens diretamente para a equipe do MatchEsporte.
+O que oferece:
+* Campo para nome.
+* Campo para e-mail.
+* Seleção do assunto.
+* Opção de dúvidas gerais.
+* Solicitação de parcerias com clubes.
+* Contato para imprensa e outros assuntos.
+* Campo para escrever mensagens.
+Benefício para o usuário: Facilita a comunicação com a equipe para dúvidas, sugestões e possíveis parcerias.
