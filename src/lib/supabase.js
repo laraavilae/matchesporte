@@ -24,3 +24,8 @@ export function getAvatarUrl(path) {
   if (!path || !client) return "";
   return client.storage.from("avatars").getPublicUrl(path).data.publicUrl;
 }
+
+export function getTeamBadgeUrl(path) {
+  if (!path || !client) return "";
+  return client.storage.from("team-badges").getPublicUrl(path).data.publicUrl;
+}
