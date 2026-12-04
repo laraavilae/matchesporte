@@ -1,12 +1,28 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Feedback, PageHeader } from "../components/Layout.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { Feedback, FormField, PageHeader } from "../components/Layout.jsx";
 import { getSupabaseClient } from "../lib/supabase.js";
 
+function getInitialForm(user) {
+  return {
+    teamName: "",
+    responsibleName: user.user_metadata?.display_name || user.user_metadata?.name || "",
+    phone: user.user_metadata?.phone || "",
+    email: user.email || "",
+    address: user.user_metadata?.address || "",
+    sport: "",
+  };
+}
+
 export default function Teams() {
+  const { user } = useAuth();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState({ message: "", type: "success" });
+  const [form, setForm] = useState(() => getInitialForm(user));
 
   useEffect(() => {
     let active = true;
@@ -33,11 +49,91 @@ export default function Teams() {
     return () => { active = false; };
   }, []);
 
+  function updateForm(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  async function registerTeam(event) {
+    event.preventDefault();
+    setSaving(true);
+    setFeedback({ message: "", type: "success" });
+
+    try {
+      const supabase = getSupabaseClient();
+      const { data: team, error: teamError } = await supabase.from("teams")
+        .insert({
+          owner_user_id: user.id,
+          name: form.teamName.trim(),
+          sport: form.sport.trim(),
+        })
+        .select("id, owner_user_id, name, description, sport, city")
+        .single();
+      if (teamError) throw teamError;
+
+      const { error: detailsError } = await supabase.from("team_private_details").insert({
+        team_id: team.id,
+        responsible_name: form.responsibleName.trim(),
+        responsible_phone: form.phone.trim(),
+        responsible_email: form.email.trim(),
+        address: form.address.trim(),
+      });
+      if (detailsError) {
+        const { error: cleanupError } = await supabase.from("teams").delete().eq("id", team.id);
+        if (cleanupError) {
+          throw new Error(`${detailsError.message} A equipe foi criada, mas não foi possível removê-la após a falha ao salvar os dados do responsável: ${cleanupError.message}`);
+        }
+        throw detailsError;
+      }
+
+      setTeams((current) => [{ ...team, opportunities: [] }, ...current]);
+      setForm(getInitialForm(user));
+      setFeedback({ message: "Equipe cadastrada com sucesso!", type: "success" });
+    } catch (saveError) {
+      setFeedback({
+        message: saveError instanceof Error ? saveError.message : "Não foi possível cadastrar a equipe.",
+        type: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return <main className="main-content-page">
     <PageHeader badge="Clubes & Olheiros" title="Encontre Oportunidades em Equipes">
-      Conheça equipes cadastradas e encontre oportunidades abertas no Supabase.
+      Cadastre sua equipe ou conheça equipes esportivas e oportunidades abertas.
     </PageHeader>
+
+    <section className="team-registration-card" aria-labelledby="team-registration-title">
+      <h2 id="team-registration-title">Cadastrar equipe</h2>
+      <Feedback {...feedback} />
+      <form onSubmit={registerTeam}>
+        <FormField id="team-name" label="Nome da equipe">
+          <input id="team-name" name="teamName" type="text" value={form.teamName} onChange={updateForm} required maxLength={150} className="search-input" />
+        </FormField>
+        <FormField id="team-responsible-name" label="Nome do responsável pela equipe">
+          <input id="team-responsible-name" name="responsibleName" type="text" value={form.responsibleName} onChange={updateForm} required maxLength={150} className="search-input" />
+        </FormField>
+        <FormField id="team-phone" label="Telefone do responsável">
+          <input id="team-phone" name="phone" type="tel" value={form.phone} onChange={updateForm} required maxLength={30} className="search-input" />
+        </FormField>
+        <FormField id="team-email" label="E-mail do responsável">
+          <input id="team-email" name="email" type="email" value={form.email} onChange={updateForm} required maxLength={320} className="search-input" />
+        </FormField>
+        <FormField id="team-address" label="Endereço da equipe">
+          <input id="team-address" name="address" type="text" value={form.address} onChange={updateForm} required maxLength={300} className="search-input" />
+        </FormField>
+        <FormField id="team-sport" label="Modalidade">
+          <input id="team-sport" name="sport" type="text" value={form.sport} onChange={updateForm} required maxLength={100} placeholder="Ex.: Futebol, vôlei, basquete" className="search-input" />
+        </FormField>
+        <button type="submit" className="btn-primary btn-full" disabled={saving}>
+          {saving ? "Cadastrando..." : "Cadastrar equipe"}
+        </button>
+      </form>
+    </section>
+
     {error && <Feedback message={error} type="error" />}
+    <h2 className="team-directory-title">Equipes cadastradas</h2>
     {loading
       ? <p>Carregando equipes...</p>
       : teams.length

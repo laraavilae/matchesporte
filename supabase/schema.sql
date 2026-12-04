@@ -41,6 +41,17 @@ create table if not exists public.teams (
   updated_at timestamptz not null default now()
 );
 
+-- Dados de contato e endereço da equipe ficam separados do diretório público.
+create table if not exists public.team_private_details (
+  team_id uuid primary key references public.teams (id) on delete cascade,
+  responsible_name text not null check (char_length(responsible_name) between 1 and 150),
+  responsible_phone text not null check (char_length(responsible_phone) between 1 and 30),
+  responsible_email text not null check (char_length(responsible_email) between 1 and 320),
+  address text not null check (char_length(address) between 1 and 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.opportunities (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams (id) on delete cascade,
@@ -123,6 +134,11 @@ create trigger teams_set_updated_at
 before update on public.teams
 for each row execute function public.set_updated_at();
 
+drop trigger if exists team_private_details_set_updated_at on public.team_private_details;
+create trigger team_private_details_set_updated_at
+before update on public.team_private_details
+for each row execute function public.set_updated_at();
+
 drop trigger if exists opportunities_set_updated_at on public.opportunities;
 create trigger opportunities_set_updated_at
 before update on public.opportunities
@@ -178,6 +194,7 @@ for each row execute function public.handle_new_user();
 alter table public.profiles enable row level security;
 alter table public.private_profiles enable row level security;
 alter table public.teams enable row level security;
+alter table public.team_private_details enable row level security;
 alter table public.opportunities enable row level security;
 alter table public.connection_requests enable row level security;
 alter table public.contact_messages enable row level security;
@@ -235,6 +252,52 @@ drop policy if exists "Owners delete teams" on public.teams;
 create policy "Owners delete teams"
 on public.teams for delete to authenticated
 using ((select auth.uid()) = owner_user_id);
+
+drop policy if exists "Team owners view their private details" on public.team_private_details;
+create policy "Team owners view their private details"
+on public.team_private_details for select to authenticated
+using (
+  exists (
+    select 1 from public.teams t
+    where t.id = team_id and t.owner_user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists "Team owners create their private details" on public.team_private_details;
+create policy "Team owners create their private details"
+on public.team_private_details for insert to authenticated
+with check (
+  exists (
+    select 1 from public.teams t
+    where t.id = team_id and t.owner_user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists "Team owners update their private details" on public.team_private_details;
+create policy "Team owners update their private details"
+on public.team_private_details for update to authenticated
+using (
+  exists (
+    select 1 from public.teams t
+    where t.id = team_id and t.owner_user_id = (select auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1 from public.teams t
+    where t.id = team_id and t.owner_user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists "Team owners delete their private details" on public.team_private_details;
+create policy "Team owners delete their private details"
+on public.team_private_details for delete to authenticated
+using (
+  exists (
+    select 1 from public.teams t
+    where t.id = team_id and t.owner_user_id = (select auth.uid())
+  )
+);
 
 drop policy if exists "Authenticated users view open opportunities" on public.opportunities;
 create policy "Authenticated users view open opportunities"
@@ -331,6 +394,7 @@ grant select, insert, update, delete on
   public.profiles,
   public.private_profiles,
   public.teams,
+  public.team_private_details,
   public.opportunities
 to authenticated;
 

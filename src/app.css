@@ -34,8 +34,13 @@
 .profile-form h2{margin-bottom:20px;color:var(--neutral-5);font-size:1.35rem}
 .profile-form .feedback{margin-bottom:18px}
 .profile-bio-input{min-height:120px;resize:vertical;font:inherit}
+.team-registration-card{max-width:760px;margin:0 auto 48px;padding:30px;border:1px solid var(--neutral-3);border-radius:var(--radius-md);background:var(--neutral-2);box-shadow:var(--shadow-sm)}
+.team-registration-card h2,.team-directory-title{margin-bottom:22px;color:var(--neutral-5);font-size:1.4rem;text-align:center}
+.team-registration-card .feedback{margin-bottom:18px}
+.team-directory-title{margin-top:0}
 
 @media(max-width:700px){
   .profile-layout{grid-template-columns:1fr}
   .profile-summary,.profile-form{padding:22px}
+  .team-registration-card{padding:22px}
 }
